@@ -99,7 +99,8 @@ h3{font:600 var(--t3)/1.1 var(--title)}
 .prow:hover,.prow.hl{background:var(--raised)}
 .token{display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:50%;background:var(--bone);color:var(--paper-ink);font:700 var(--t3)/1 var(--title);box-shadow:0 0 0 2px var(--ground),0 0 0 3px var(--data)}
 .prow .token{margin-left:4px}
-.crest{display:block;width:2rem;height:auto}.sheet .crest{width:3.4rem}
+.crest{display:block;width:2rem;height:auto}.crest.sign{border-radius:14%}
+@media (max-width:820px){.g3tag .token{zoom:.62}}.sheet .crest{width:3.4rem}
 .prow .nm{font:600 var(--t3)/1.1 var(--title)}
 .prow .why{letter-spacing:-.012em;color:var(--alert);font-weight:700;line-height:1.25}
 .prow .who{color:var(--quiet);font-size:var(--t1);line-height:1.25}
@@ -352,7 +353,7 @@ const CAPTIONS={understand:"Reading the company in ZoomInfo",
   signals:"Looking for fresh news, hiring and intent",
   score:"Scoring fit. The closest companies win",
   contacts:"Finding the right person at each one",
-  intros:"Drafting a warm intro to each person"};
+  intros:"Drafting an intro to each person"};
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
@@ -440,9 +441,10 @@ function angleFor(s,cand){
 }
 
 /* ---------- crests: every company carries its own shield. Drawn here, so nobody else's artwork is used.
-   If a run has real logos (candidate.logo), ?logos=1 or the L key puts those on the shields instead. ---------- */
+   By default every company stands as a sign with its logo (candidate.logo), or its initials if it has none.
+   The L key or ?logos=0 goes back to crests and chess pieces. ---------- */
 const FIELDS=[["#23395b","#ece6d6"],["#d9a441","#1d1a16"],["#1f5c46","#ece6d6"],["#5b2e52","#e9c46a"],["#ece6d6","#23395b"],["#2c2f35","#d9a441"],["#8da77a","#1d2a22"],["#7a4a28","#f2dfc0"],["#2b7a86","#ece6d6"],["#b3a6d4","#33254a"]];
-const MARKS=6,arms=new Map(),crests=new Map(),logoImgs=new Map();let logosOn=params.get("logos")==="1";
+const MARKS=6,arms=new Map(),crests=new Map(),logoImgs=new Map();let logosOn=params.get("logos")!=="0";   // logos show when a run has them
 function armsOf(c){   // the name picks the colours and the mark, then steps on until the pair is free
   const id=idOf(c);let a=arms.get(id);if(a)return a;
   const used=[...arms.values()],h=hash(id),count=f=>used.filter(u=>u.f===f).length,low=Math.min(...FIELDS.map((_,i)=>count(i)));
@@ -457,7 +459,26 @@ function logoOf(c){
   if(!im){im=new Image();logoImgs.set(c.logo,im);im.onload=()=>{crests.clear();show();};im.src=c.logo;}
   return im.complete&&im.naturalWidth?im:null;
 }
-function crest(c){   // returns {key, canvas, url}. The same drawing is used on the board, in the list and in the dossier
+const signMode=()=>logosOn;
+function roundBox(g,w,h,r,i){g.beginPath();g.moveTo(i+r,i);g.arcTo(w-i,i,w-i,h-i,r);g.arcTo(w-i,h-i,i,h-i,r);g.arcTo(i,h-i,i,i,r);g.arcTo(i,i,w-i,i,r);g.closePath();}
+function artOf(im){   // trim the empty edges, and work out what colour the sign should be behind the logo
+  if(im._art)return im._art;const k=Math.min(1,256/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  const g=cv.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data,at=(x,y)=>{const i=(y*w+x)*4;return [d[i],d[i+1],d[i+2],d[i+3]];};
+  const e=Math.round(Math.min(w,h)*.06),spots=[at(w>>1,e),at(w>>1,h-1-e),at(e,h>>1),at(w-1-e,h>>1)],p=spots[0];
+  const solid=spots.every(q=>q[3]>240&&Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])+Math.abs(q[2]-p[2])<40),bg=solid?p:null;
+  let x0=w,y0=h,x1=0,y1=0,sum=0,n=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const q=at(x,y);if(q[3]<40||(bg&&Math.abs(q[0]-bg[0])+Math.abs(q[1]-bg[1])+Math.abs(q[2]-bg[2])<60))continue;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;sum+=(q[0]*.3+q[1]*.59+q[2]*.11);n++;}
+  if(!n){x0=y0=0;x1=w-1;y1=h-1;}
+  return im._art={x:x0/k,y:y0/k,w:(x1-x0+1)/k,h:(y1-y0+1)/k,bg:bg?`rgb(${bg[0]},${bg[1]},${bg[2]})`:n&&sum/n>205?"#23395b":"#ffffff"};
+}
+function sign(c){   // the big square version: the logo fills it, or the company's colours and initials do
+  const id=idOf(c),logo=logoOf(c),key=id+(logo?"|sign-logo":"|sign");let r=crests.get(key);if(r)return r;
+  const {f}=armsOf(c),[field,ink]=FIELDS[f],W=384,cv=document.createElement("canvas");cv.width=cv.height=W;const g=cv.getContext("2d");g.imageSmoothingQuality="high";
+  g.save();roundBox(g,W,W,54,0);g.clip();const a=logo&&artOf(logo);g.fillStyle=a?a.bg:field;g.fillRect(0,0,W,W);
+  if(a){const k=Math.min(350/a.w,290/a.h);g.drawImage(logo,a.x,a.y,a.w,a.h,(W-a.w*k)/2,(W-a.h*k)/2,a.w*k,a.h*k);}
+  else{const t=initials(c.name);g.fillStyle=ink;g.textAlign="center";g.textBaseline="alphabetic";let z=290;do{g.font=`700 ${z}px Grenze, Georgia, serif`;z-=8;}while(g.measureText(t).width>300);const b=g.measureText(t);g.fillText(t,W/2,W/2+(b.actualBoundingBoxAscent-b.actualBoundingBoxDescent)/2);}
+  g.restore();r={key,canvas:cv,url:cv.toDataURL(),sign:true};crests.set(key,r);return r;
+}
+function crest(c){if(signMode())return sign(c);   // returns {key, canvas, url}. The same drawing is used on the board, in the list and in the dossier
   const id=idOf(c),logo=logoOf(c),key=id+(logo?"|logo":"");let r=crests.get(key);if(r)return r;
   const {f,m}=armsOf(c),[field,ink]=FIELDS[f],W=320,H=384,cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
   shieldPath(g,W,H,0);g.save();g.clip();g.fillStyle=logo?"#f7f3ea":field;g.fillRect(0,0,W,H);
@@ -476,7 +497,7 @@ function crest(c){   // returns {key, canvas, url}. The same drawing is used on 
   g.restore();shieldPath(g,W,H,9);g.lineWidth=18;g.strokeStyle=logo?field:ink;g.stroke();
   r={key,canvas:cv,url:cv.toDataURL()};crests.set(key,r);return r;
 }
-const crestImg=c=>`<img class="crest" src="${crest(c).url}" alt="">`;
+const crestImg=c=>`<img class="crest${signMode()?" sign":""}" src="${crest(c).url}" alt="">`;
 if(document.fonts&&document.fonts.load)document.fonts.load('700 40px Grenze').then(()=>{crests.clear();if(raw)show();}).catch(()=>{});
 
 /* ---------- render ---------- */
@@ -602,7 +623,7 @@ let held="",holdTimer=null,capText="";
 function say(t,ms){held=t;clearTimeout(holdTimer);if(ms)holdTimer=setTimeout(()=>{held="";if(state)renderCaption(state);},ms);if(state)renderCaption(state);}
 function renderCaption(s){
   const run=s.stages.findIndex(x=>x.status==="running"),n=s.partners.length;
-  const txt=held||(s.status==="done"?`${n} warm intro${n===1?"":"s"}, ready for a human to send`:s.status==="error"?(s.error||"The run stopped"):run>=0?CAPTIONS[s.stages[run].id]:seedName(s)?`Who should ${seedName(s)} partner with?`:"");
+  const txt=held||(s.status==="done"?`${n} intro${n===1?"":"s"} drafted, ready for a human to send`:s.status==="error"?(s.error||"The run stopped"):run>=0?CAPTIONS[s.stages[run].id]:seedName(s)?`Who should ${seedName(s)} partner with?`:"");
   if(txt===capText)return;capText=txt;const el=$("caption");el.textContent=txt;el.classList.remove("swap");void el.offsetWidth;el.classList.add("swap");
 }
 function spotlight(){if(spotDone)return;spotDone=true;const r=$("radar");setTimeout(()=>r.classList.add("spot"),900);setTimeout(()=>r.classList.remove("spot"),4200);}
@@ -614,7 +635,7 @@ function showTitle(name,ms){
 function hideTitle(){$("titlecard").classList.remove("show","out");cardOn();}
 function fillEnd(s){
   const n=s.partners.length,real=realRun(),ms=real!=null?real:new Date(s.updated_at||Date.now())-new Date(s.started_at||Date.now());
-  $("endKick").textContent="Partner Radar for "+(seedName(s)||"");$("endH").textContent=`${n} warm intro${n===1?"":"s"}, ready for a human to send`;
+  $("endKick").textContent="Partner Radar for "+(seedName(s)||"");$("endH").textContent=`${n} intro${n===1?"":"s"} drafted, ready for a human to send`;
   $("endGrid").innerHTML=[[s.candidates.length+s.competitors.length,"companies checked in ZoomInfo"],[s.competitors.length,"competitors ruled out"],[fmtTime(ms),"from start to finish"],[0,"emails sent without you"]].map(([v,l])=>`<dt>${esc(v)}</dt><dd>${esc(l)}</dd>`).join("");
   $("endFoot").textContent=(BY?`Built by ${BY} with`:"Built with")+" Claude Code and the ZoomInfo MCP. #ZoomInfoContest";
 }
@@ -688,7 +709,7 @@ function refreshSheet(p){
   const cp=$("mcopy");if(cp)cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText("Subject: "+p.intro.subject+"\n\n"+p.intro.body);cp.textContent="Copied";};
 }
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
-function showView(map,can,lost){$("lgd").textContent=map?"Every piece stands at its headquarters. A red flag means fresh news."+(lost?` ${lost} without a mapped city wait${lost===1?"s":""} on the rim.`:""):"Closer to the centre is a better fit. A red flag means fresh news.";
+function showView(map,can,lost){$("lgd").textContent=map?"Every company stands at its headquarters. A red flag means fresh news."+(lost?` ${lost} without a mapped city wait${lost===1?"s":""} on the rim.`:""):"Closer to the centre is a better fit. A red flag means fresh news.";
   const b=$("viewBtn");b.hidden=!can;b.textContent=map?"Line them up by fit":"Back to the map";}
 $("viewBtn").onclick=e=>{e.currentTarget.blur();if(window.__radar3d)window.__radar3d.setView();};
 window.PartnerRadar={open:openModal,hl,say,crest,view:showView,person:c=>maskName(c.name)};
@@ -697,7 +718,7 @@ document.addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
   if(k==="escape"){closeModal();toggleEnd(false);hideTitle();}
   else if(/^[1-5]$/.test(k)&&state){const p=state.partners.find(x=>String(x.rank)===k);if(p){if(openDomain)closeModal();openModal(idOf(p));}}
-  else if(k==="l"&&raw){if(raw.candidates.some(c=>c.logo)){logosOn=!logosOn;show();}else say("This run has no logos, so every company carries a crest.",3500);}
+  else if(k==="l"&&raw){logosOn=!logosOn;show();}
   else if(k==="m"){masked=!masked;show();}
   else if(k==="e"){closeModal();toggleEnd();}
   else if(k==="t"){const c=$("titlecard");if(c.classList.contains("show"))hideTitle();else showTitle(seedName(state),0);}

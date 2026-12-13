@@ -6,6 +6,7 @@ Usage (Claude runs these, you don't need to):
   python radar/push.py <<'JSON'                    apply a patch
   {"stage": {"id": "candidates", "status": "running", "detail": "Searching payments"}}
   JSON
+  python radar/push.py logos                       fill in missing logos (see fill_logos)
   python radar/push.py finish                      mark done and save a copy in radar/runs/
 
 Patch keys:
@@ -21,7 +22,7 @@ Any company with an "hq" like "Hamilton, ON" gets its map position ("geo") worke
 A candidate may carry "logo": an https image link that ZoomInfo returned. The picture is saved inside the run.
 Emails and phone numbers are always stripped, so they never reach the page or a video.
 """
-import base64, datetime, json, os, re, sys, tempfile, time, urllib.request
+import base64, datetime, json, os, re, sys, tempfile, time, urllib.parse, urllib.request
 
 from places import locate
 
@@ -44,6 +45,57 @@ def scrub(x):
     if isinstance(x, list):
         return [scrub(v) for v in x]
     return x
+
+
+KINDS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg", "image/gif": "gif",
+         "image/x-icon": "ico", "image/vnd.microsoft.icon": "ico"}
+
+
+def site_icon(domain):
+    """The icon a company publishes for browsers: named on its home page, or at the standard address."""
+    def get(url, most):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.geturl(), r.headers.get_content_type(), r.read(most)
+    base, html = "https://" + (domain if domain.count(".") > 1 else "www." + domain), b""
+    try:
+        base, _, html = get(base, 800000)
+    except (OSError, ValueError):
+        pass
+    found = []
+    for tag in re.findall(r"<link[^>]+>", html.decode("utf-8", "ignore")):
+        href = re.search(r"href=[\"']?([^\"' >]+)", tag)
+        if href and re.search(r"rel=[\"']?[^\"'>]*icon", tag, re.I):
+            size = re.search(r"sizes=[\"']?(\d+)", tag)
+            found.append((1000 * ("apple" in tag) + int(size[1] if size else 0), href[1]))
+    for _, href in sorted(found, reverse=True)[:3] + [(0, "/apple-touch-icon.png")]:
+        try:
+            url = urllib.parse.urljoin(base, href)
+            if not url.startswith("https://"):
+                continue
+            _, kind, data = get(url, 300001)
+            if kind in KINDS and 300 < len(data) <= 300000:
+                return "data:%s;base64,%s" % (kind, base64.b64encode(data).decode())
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def fill_logos(run):
+    """Best logo first: a file you saved as radar/logos/<domain>.png, then ZoomInfo's, then the company's own website icon."""
+    for c in [run["seed"]] + run["candidates"]:
+        for kind, ext in KINDS.items():
+            path = os.path.join(HERE, "logos", "%s.%s" % (os.path.basename(c.get("domain") or "?"), ext))
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    c["logo"] = "data:%s;base64,%s" % (kind, base64.b64encode(f.read()).decode())
+                break
+        else:
+            if not c.get("logo") and c.get("domain"):
+                icon = site_icon(c["domain"])
+                if icon:
+                    c["logo"] = icon
+        print("logo" if c.get("logo") else "none", c.get("name"))
 
 
 def inline_logo(item):
@@ -83,7 +135,8 @@ def load():
 
 
 def save(run):
-    run["updated_at"] = now()
+    if run["status"] != "done" or not run.get("updated_at"):   # a finished run keeps its real finish time
+        run["updated_at"] = now()
     fd, tmp = tempfile.mkstemp(dir=HERE, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(run, f, indent=1, ensure_ascii=False)
@@ -171,8 +224,15 @@ def main():
         save(run)
         print("Started a fresh run in", RUN)
         return
+    if args and args[0] == "logos":
+        run = load()
+        fill_logos(run)
+        save(run)
+        return
     if args and args[0] == "finish":
         run = load()
+        if run["status"] != "done":
+            run["updated_at"] = now()
         for s in run["stages"]:
             if s["status"] in ("running", "pending"):
                 s["status"] = "done"

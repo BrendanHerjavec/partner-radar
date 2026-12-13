@@ -6,15 +6,14 @@ One idea runs through every screen: **a commander's map table.** Partnerships ar
 
 | On the board | What it means |
 | --- | --- |
-| The king | Your company, standing at its headquarters |
-| Where a piece stands, map view | Its real headquarters. A gold thread leads back to the city if it had to step aside. On the rim: city unknown |
-| Distance to the king, fit view (`V`) | The fit score. Closer is better. The rings are fit 90, 75, 60 and 45 |
+| The sign on the big brass base | Your company, standing at its headquarters. The king if you press `L` |
+| Where a company stands, map view | Its real headquarters. A gold thread leads back to the city if it had to step aside. On the rim: city unknown |
+| Distance to your company, fit view (`V`) | The fit score. Closer is better. The rings are fit 90, 75, 60 and 45 |
 | A slice of the board, fit view | A partner category. Its name is lettered on the leather rim |
-| Grey pawn | Found in ZoomInfo, not scored yet |
-| Brass pawn | Scored |
-| Queen, rook, rook, bishop, knight | Picks 1 to 5. A pawn that reaches the top 5 is promoted |
+| Small sign | A company found in ZoomInfo. As chess pieces (`L`), grey means not scored yet and brass means scored |
+| Big sign with a number | Picks 1 to 5. As chess pieces: queen, rook, rook, bishop, knight |
 | Red flag | Fresh news, so now is a good time |
-| Red line | A warm intro from you to them |
+| Red line | An intro from you to them |
 | Dotted trail | Where a piece just marched from |
 | Black pieces on the table | Competitors, ruled out |
 
@@ -79,8 +78,10 @@ All scans are from [Poly Haven](https://polyhaven.com), free under CC0 with no c
 5. Click a piece that missed, then "Try it on the board". This is the moment to slow down for.
 6. The end card (`E`).
 
-## Crests
+## Signs and crests
 
-Every company carries a shield, so no two pieces look alike. The company's name picks the field colour, the mark (chevrons, bars, checks, dots, waves or a lozenge) and the initials. `crest()` in `index.html` draws it once, and the board, the list and the dossier all use that drawing. No crest uses red, because red means fresh news.
+Every company stands as a framed sign with its logo, or its colours and initials if there is no logo. The page trims the empty edges off each logo and matches the sign to its background. `sign()` in `index.html` draws it.
 
-Real logos are optional. If a run has `logo` pictures, press L (or add `?logos=1`) and the logo sits on a pale shield with the company's crest colour as its border. Crests are the default because the contest rules bar third-party brand misuse.
+Press L (or add `?logos=0`) for the chess set instead. There, every company carries a shield, so no two pieces look alike. The company's name picks the field colour, the mark (chevrons, bars, checks, dots, waves or a lozenge) and the initials. `crest()` in `index.html` draws it once, and the board, the list and the dossier all use that drawing. No crest uses red, because red means fresh news.
+
+Logos are only there to identify the companies a run finds. Real runs and their logos stay out of this repo.

@@ -33,7 +33,9 @@ const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function angleFor(s, cand) {   // sectors are partner categories, starting at the far side of the table
   const n = Math.max(1, s.categories.length), w = (Math.PI * 2) / n, i = s.categories.findIndex((c) => c.name === cand.category);
   if (i < 0) return deg(hash(cand.domain || cand.name) % 360);
-  const peers = s.candidates.filter((c) => c.category === cand.category);
+  let peers = s.candidates.filter((c) => c.category === cand.category);
+  const picks = new Set((s.partners || []).map((p) => p.domain));   // two picks in one category go to opposite ends, so neither hides the other
+  if (peers.filter((c) => picks.has(c.domain)).length > 1) { const a = [], z = []; peers.filter((c) => picks.has(c.domain)).forEach((c, i) => (i % 2 ? z.unshift(c) : a.push(c))); peers = [...a, ...peers.filter((c) => !picks.has(c.domain)), ...z]; }
   const j = peers.findIndex((c) => (c.domain || c.name) === (cand.domain || cand.name));
   return -Math.PI / 2 + i * w + ((j + 1) / (peers.length + 1)) * w;
 }
@@ -312,15 +314,20 @@ export async function start(opts = {}) {
   })();
   const G_BACK = G_FACE.clone(); G_BACK.translate(0, -SHIELD_H / 2, 0); G_BACK.scale(1.1, 1.09, 1); G_BACK.translate(0, SHIELD_H / 2, -0.022);
   const M_BACK = brassMat.clone(); M_BACK.side = THREE.DoubleSide;
+  // ---------- signs: when a run has logos, each company is a framed sign on a brass stand, so the logo is the piece ----------
+  const boxShape = (w, r) => { const h = w / 2, s = new THREE.Shape(); s.moveTo(-h + r, -h); s.lineTo(h - r, -h); s.quadraticCurveTo(h, -h, h, -h + r); s.lineTo(h, h - r); s.quadraticCurveTo(h, h, h - r, h); s.lineTo(-h + r, h); s.quadraticCurveTo(-h, h, -h, h - r); s.lineTo(-h, -h + r); s.quadraticCurveTo(-h, -h, -h + r, -h); return s; };
+  const G_SIGN = new THREE.ShapeGeometry(boxShape(1, 0.14), 8); { const p = G_SIGN.attributes.position, uv = G_SIGN.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + 0.5, p.getY(i) + 0.5); G_SIGN.translate(0, 0, 0.004); }
+  const G_FRAME = new THREE.ExtrudeGeometry(boxShape(1.1, 0.17), { depth: 0.05, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2, curveSegments: 8 }); G_FRAME.translate(0, 0, -0.07);
+  const G_STAND = new THREE.CylinderGeometry(0.03, 0.04, 1, 14), G_FOOT = new THREE.CylinderGeometry(0.2, 0.23, 0.05, 32);
   function makeShield() {
     const g = new THREE.Group(); g.visible = false;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.16 });
-    const face = shade(new THREE.Mesh(G_FACE, mat)), back = shade(new THREE.Mesh(G_BACK, M_BACK)); g.add(back, face); g.userData = { face, mat, key: "", cv: null };
+    const face = shade(new THREE.Mesh(G_FACE, mat)), back = shade(new THREE.Mesh(G_BACK, M_BACK)); g.add(back, face); g.userData = { face, back, mat, key: "", cv: null };
     return g;
   }
   function paintShield(u, c) {
     const api = win.PartnerRadar; if (!real || !api || !api.crest) return;
-    const cr = api.crest(c), d = u.shield.userData; if (d.cv === cr.canvas) return; d.cv = cr.canvas;
+    const cr = api.crest(c), d = u.shield.userData; if (d.cv === cr.canvas) return; d.cv = cr.canvas; u.sign = !!cr.sign; d.face.geometry = u.sign ? G_SIGN : G_FACE; d.back.geometry = u.sign ? G_FRAME : G_BACK;
     if (d.mat.map) d.mat.map.dispose(); const tx = new THREE.CanvasTexture(cr.canvas); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
     d.mat.map = d.mat.emissiveMap = tx; d.mat.needsUpdate = true; u.shield.visible = true;
   }
@@ -342,9 +349,10 @@ export async function start(opts = {}) {
     const crown = shade(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.06, 48), brassMat)); crown.position.y = 0.03; crown.visible = false; g.add(crown);
     const flag = makeFlag(); g.add(flag);
     const shield = makeShield(); g.add(shield);
+    const post = shade(new THREE.Mesh(G_STAND, brassMat)), foot = shade(new THREE.Mesh(G_FOOT, brassMat)); foot.position.y = 0.025; post.visible = foot.visible = false; g.add(post, foot);
     g.scale.setScalar(0.001); world.add(g);
     const tag = label("g3tag", ""); tag.style.display = "none";
-    const u = { kind: "unit", key, g, pawn, king, crown, mat, flag, shield, tag, born: clock.elapsedTime + nodes.size * 0.05,
+    const u = { kind: "unit", key, g, pawn, king, crown, mat, flag, shield, post, foot, sign: false, tag, born: clock.elapsedTime + nodes.size * 0.05,
       pos: null, fitAt: new THREE.Vector3(), vel: new THREE.Vector3(), target: new THREE.Vector3(), top: false, rank: 0, scored: false, sig: false,
       landed: false, tagSig: "", hopT: -9, hopH: 0, scaleK: 0, scaleV: 0, lift: 0, grabbed: false, grabPos: new THREE.Vector3(), lean: new THREE.Vector2(), col: new THREE.Color(C.stone) };
     pawn.userData.owner = u; king.userData.owner = u; crown.userData.owner = u; shield.userData.face.userData.owner = u;
@@ -363,7 +371,7 @@ export async function start(opts = {}) {
   }
   function clearCompetitors() { comps.forEach((c) => { world.remove(c.g); c.el.remove(); }); comps.clear(); }
 
-  // ---------- a red line from the king to each pick: the warm intro ----------
+  // ---------- a red line from the king to each pick: the intro ----------
   function yarnGeo(x, z, sx = seedTgt.x, sz = seedTgt.z) {
     const end = new THREE.Vector3(x, 0.3, z), from = new THREE.Vector3(x - sx, 0, z - sz).normalize().multiplyScalar(0.3).add(new THREE.Vector3(sx, SEED_TOP.y, sz));
     const mid = from.clone().lerp(end, 0.5); mid.y -= 0.16;
@@ -410,7 +418,7 @@ export async function start(opts = {}) {
   let world3 = null, wantMap = params.get("view") !== "fit", mapOn = false, mapK = 0, mapFade = 1, met = null, view = null, bitSig = "", tight = false;
   const mapBits = [], rimBits = [];
   if (real && mapPlane) loadWorld().then((w) => { world3 = w; if (state) stand(); }).catch((e) => console.warn("Map unavailable, showing the fit view", e));
-  if (real) { for (const [txt, mid] of [["Every piece stands at its headquarters", -Math.PI / 2], ["Companies from ZoomInfo. Map from Natural Earth and GeoNames", Math.PI / 2]]) { const t = bentText(txt, 0.36, (MAP_R + RIM_R) / 2 + 0.01, mid, 2.4); if (t) { t.position.y = 0.0125; world.add(t); rimBits.push(t); } } }
+  if (real) { for (const [txt, mid] of [["Every company stands at its headquarters", -Math.PI / 2], ["Companies from ZoomInfo. Map from Natural Earth and GeoNames", Math.PI / 2]]) { const t = bentText(txt, 0.36, (MAP_R + RIM_R) / 2 + 0.01, mid, 2.4); if (t) { t.position.y = 0.0125; world.add(t); rimBits.push(t); } } }
   const clearBits = () => { mapBits.forEach((o) => { world.remove(o); o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); }); mapBits.length = 0; bitSig = ""; };
   const rimSpot = (i) => { const a = deg(172 - i * 8), r = (MAP_R + RIM_R) / 2; return [Math.cos(a) * r, Math.sin(a) * r]; };   // no known city: wait on the leather rim, off the map
   function stand() {   // give the king and every piece its place in the view that is showing
@@ -421,7 +429,7 @@ export async function start(opts = {}) {
       if (!view || !holds(view, pts) || (settled && !tight)) { view = fitView(pts, us.length ? { room: settled ? 1.1 : 1.3 } : { min: 13 }); redrawMap(view, world3); mapFade = was ? 0.25 : 1; moved = true; } tight = settled;
       const at = home ? project(view, ...home) : [0, 0]; seedTgt.set(at[0], 0, at[1]);
       const ps = [{ x: at[0], z: at[1], r: 0.5, fixed: true }]; let lost = 0;
-      us.forEach((u) => { const q = u.geo ? project(view, ...u.geo) : rimSpot(lost++); ps.push({ x: q[0], z: q[1], r: u.top ? 0.4 : 0.31, u, fixed: !u.geo }); u.home = u.geo ? q : null; });
+      us.forEach((u) => { const q = u.geo ? project(view, ...u.geo) : rimSpot(lost++); ps.push({ x: q[0], z: q[1], r: u.sign ? (u.top ? 0.62 : 0.36) : u.top ? 0.4 : 0.31, u, fixed: !u.geo }); u.home = u.geo ? q : null; });
       spread(ps).forEach((p) => { if (p.u) { p.u.old = p.u.target.clone(); p.u.target.set(p.x, 0, p.z); } });
       drawBits(us, at, ps);
     } else { seedTgt.set(0, 0, 0); us.forEach((u) => { u.old = u.target.clone(); u.target.copy(u.fitAt); }); }
@@ -429,6 +437,8 @@ export async function start(opts = {}) {
     doc.body.classList.toggle("mapview", mapOn);
     if (win.PartnerRadar && win.PartnerRadar.view) win.PartnerRadar.view(mapOn, !!(world3 && pts.length), us.filter((u) => !u.geo).length);
   }
+  const seedUnit = { shield: makeShield(), sign: false }; seedUnit.shield.scale.setScalar(1.15); seed.add(seedUnit.shield);
+  const seedPost = shade(new THREE.Mesh(G_STAND, brassMat)); seedPost.scale.set(1.5, 0.4, 1.5); seedPost.position.y = 0.25; seedPost.visible = false; seed.add(seedPost);
   function drawBits(us, at, ps) {   // a pin at each true address, a thread to the piece when it had to step aside, and the city's name
     const sig = [view.lat, view.lon, view.rad, ...us.map((u) => u.key + u.target.x.toFixed(2) + u.target.z.toFixed(2))].join(); if (sig === bitSig) return; clearBits(); bitSig = sig;
     const add = (m, max) => { m.userData = { born: clock.elapsedTime - 0.3, max }; world.add(m); mapBits.push(m); return m; }, born = new Set();
@@ -451,6 +461,8 @@ export async function start(opts = {}) {
     seedLabel.innerHTML = esc(sd.name || sd.domain || "");
     seedLabel.style.display = (sd.name || sd.domain) && lockedAt < 0 ? "" : "none";
     buildSectors(s);
+    if (sd.name || sd.domain) paintShield(seedUnit, sd);
+    tower.visible = !seedUnit.sign; seedUnit.shield.visible = seedPost.visible = seedUnit.sign;
 
     s.competitors.forEach((c, i) => { if (!comps.has(c.name)) addCompetitor(c.name, i); });
     for (const [name, c] of comps) if (!s.competitors.find((x) => x.name === name)) { world.remove(c.g); c.el.remove(); comps.delete(name); }
@@ -593,7 +605,7 @@ export async function start(opts = {}) {
     const off = !onMat(u.grabPos.x, u.grabPos.z);
     u.pos.set(u.grabPos.x, 0, u.grabPos.z); u.vel.set(0, 0, 0); u.hopT = clock.elapsedTime; u.hopH = 0.22;
     if (off) say(mapOn ? "Nice try. It goes back to its headquarters." : "Nice try. The score puts it back.");
-    else if (!u.toldBack) { u.toldBack = true; say(mapOn ? "Every piece stands at its headquarters. Press V to line them up by fit." : "The fit score decides where a piece stands."); }
+    else if (!u.toldBack) { u.toldBack = true; say(mapOn ? "Every company stands at its headquarters. Press V to line them up by fit." : "The fit score decides where a company stands."); }
   }
   function act(obj) {
     const t = clock.elapsedTime;
@@ -604,7 +616,7 @@ export async function start(opts = {}) {
     } else if (obj.kind === "seed") {
       hopAll(true, 0.3, 0.07); seedSpin = t;
       seedClicks = (t - lastSeedClick < 1.2) ? seedClicks + 1 : 1; lastSeedClick = t;
-      if (seedClicks === 3) say("Every piece here sells to the same buyers you do.");
+      if (seedClicks === 3) say("Every company here sells to the same buyers you do.");
     } else if (obj.kind === "cup") {
       steamBoost = 1; say("Juniply started with coffee for clients. The real gap was connection.", 4200);
     } else if (obj.kind === "comp") {
@@ -707,7 +719,7 @@ export async function start(opts = {}) {
       items.push({ key, el, w, h, ax, ay, x: ax, y: ay + dy, lead });
     };
     if (seedLabel.style.display !== "none") want("seed", seedLabel, seedFoot.copy(SEED_FOOT).add(seedPos), 0, false);
-    nodes.forEach((u) => { if (u.top && u.tagAt) want(u.key, u.tag, u.tagAt, -24, true); });
+    nodes.forEach((u) => { if (u.top && u.tagAt) want(u.key, u.tag, u.tagAt, u.sign ? -4 : -24, true); });
     const keepIn = (o) => { o.x = Math.max(area.l + o.w / 2, Math.min(area.r - o.w / 2 - 6, o.x)); o.y = Math.max(area.t + o.h / 2, Math.min(area.b - o.h / 2, o.y)); };
     items.forEach(keepIn);
     const gap = 8;
@@ -761,7 +773,7 @@ export async function start(opts = {}) {
     if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(cam.tgt);
 
     arm.rotation.y = -t * 0.95;
-    seedPos.lerp(seedTgt, 1 - Math.exp(-dt * 4.5)); seed.position.copy(seedPos); seed.scale.setScalar(1 - mapK * 0.26);
+    seedPos.lerp(seedTgt, 1 - Math.exp(-dt * 4.5)); seed.position.copy(seedPos); seed.scale.setScalar(1 - mapK * 0.26); if (seedUnit.sign) { seedUnit.shield.position.set(0, 0.94, 0); seedUnit.shield.rotation.set(-0.2, Math.atan2(camera.position.x - seedPos.x, camera.position.z - seedPos.z), 0, "YXZ"); }
     mapK += ((mapOn ? 1 : 0) - mapK) * (1 - Math.exp(-rawDt * 3.5)); mapFade = Math.min(1, mapFade + rawDt * 2.2);
     if (mapPlane) { mapPlane.material.opacity = mapK * mapFade; mapPlane.visible = mapK > 0.01; fitPlane.material.opacity = 1 - mapK * mapFade * 0.999; }
     fitMarks.forEach((m) => { m.o.material.opacity = 0.85 * (1 - mapK); });
@@ -815,20 +827,21 @@ export async function start(opts = {}) {
       const want = u.top ? 1.08 - mapK * 0.12 : (u.scored ? 0.92 : 0.8) - mapK * (u.scored ? 0.3 - clamp01(((u.score || 0) - 35) / 45) * 0.22 : 0.14), dim = afterLock && !u.top ? 0.9 : 1;
       u.scaleV += ((want * dim) - u.scaleK) * 140 * dt; u.scaleV *= Math.exp(-dt * 11); u.scaleK += u.scaleV * dt;
       u.g.scale.setScalar(Math.max(0.001, u.scaleK * Math.min(1, age / 0.2 + 0.001)));
-      u.pawn.visible = !u.top; u.king.visible = u.top; u.crown.visible = u.top; u.king.position.y = 0.06;
+      u.pawn.visible = !u.top && !u.sign; u.king.visible = u.top && !u.sign; u.crown.visible = u.top; u.post.visible = u.sign; u.foot.visible = u.sign && !u.top; u.king.position.y = 0.06;
       // colour: unscored pewter, scored brass; pieces left out go dark after the pick
       colTmp.copy(u.scored ? COL_SCORED : COL_NEW); if (afterLock && !u.top) colTmp.lerp(COL_OUT, isHl ? 0 : 0.4);
       u.col.lerp(colTmp, 1 - Math.exp(-dt * 4)); u.mat.color.copy(u.col); u.mat.metalness += ((u.scored ? 0.72 : 0.1) - u.mat.metalness) * (1 - Math.exp(-dt * 4)); u.mat.roughness = 0.6 - u.mat.metalness * 0.3;
       // the shield stands on the side nearest you and leans back, so the crest reads from above
       if (u.shield.visible) {
         const a = Math.atan2(camera.position.x - px, camera.position.z - pz) - u.g.rotation.y, d = u.top ? 0.4 : 0.31, k = u.top ? 0.92 : 0.82, left = afterLock && !u.top && !isHl;
-        u.shield.position.set(Math.sin(a) * d, u.top ? 0.05 : 0.02, Math.cos(a) * d); u.shield.rotation.set(-0.3, a, 0, "YXZ"); u.shield.scale.setScalar(k);
-        const m = u.shield.userData.mat, w = left ? 0.6 : 1; m.color.setScalar(m.color.r + (w - m.color.r) * (1 - Math.exp(-dt * 4))); m.emissiveIntensity = 0.16 * m.color.r;
+        if (u.sign) { const w = u.top ? 0.92 : 0.66, up = u.top ? 0.2 : 0.14; u.post.scale.y = up + 0.1; u.post.position.y = (up + 0.1) / 2; u.shield.position.set(0, up + w * 0.5, 0); u.shield.rotation.set(-0.2, a, 0, "YXZ"); u.shield.scale.setScalar(w); u.signTop = up + w * 1.08; }
+        else u.shield.position.set(Math.sin(a) * d, u.top ? 0.05 : 0.02, Math.cos(a) * d), u.shield.rotation.set(-0.3, a, 0, "YXZ"), u.shield.scale.setScalar(k);
+        const m = u.shield.userData.mat, w = left ? (u.sign ? 0.82 : 0.6) : 1; m.color.setScalar(m.color.r + (w - m.color.r) * (1 - Math.exp(-dt * 4))); m.emissiveIntensity = 0.16 * m.color.r;
       }
       // why-now flag
       const fd = u.flag.userData; fd.k += ((u.sig ? 1 : 0) - fd.k) * (1 - Math.exp(-dt * 6)); u.flag.visible = fd.k > 0.02;
       if (u.flag.visible) {
-        u.flag.scale.set(1, fd.k, 1); u.flag.position.set(u.top ? 0.34 : 0.26, u.top ? 0.35 : 0.1, 0); u.flag.rotation.y = -0.2;
+        u.flag.scale.set(1, fd.k, 1); u.flag.position.set(u.sign ? (u.top ? 0.5 : 0.36) : u.top ? 0.34 : 0.26, u.sign ? (u.top ? 0.5 : 0.2) : u.top ? 0.35 : 0.1, u.sign ? -0.06 : 0); u.flag.rotation.y = -0.2;
         const pa = fd.cloth.geometry.attributes.position, b = fd.base, ph = hash(u.key) % 7;
         for (let i = 0; i < pa.count; i++) { const x = b[i * 3]; pa.setZ(i, Math.sin(x * 15 - t * 7 + ph) * 0.045 * (x / 0.4)); }
         pa.needsUpdate = true; fd.cloth.geometry.computeVertexNormals();
@@ -838,7 +851,8 @@ export async function start(opts = {}) {
         const tsig = u.rank + "|" + u.name + "|" + u.score + "|" + u.person;
         if (u.tagSig !== tsig) { u.tagSig = tsig; u.tag.innerHTML = `<span class="token">${esc(u.rank)}</span><span class="n">${esc(u.name)}${u.person ? `<small>${esc(u.person)}</small>` : ""}</span>`; }
         u.tag.style.display = ""; u.tag.classList.toggle("hl", isHl || (!!met && met.u === u && t - met.t < 3));
-        (u.tagAt || (u.tagAt = new THREE.Vector3())).set(px, u.g.position.y + [1.22, 0.92, 0.92, 1.2, 1.06][Math.max(0, Math.min(4, u.rank - 1))] * u.g.scale.x, pz);
+        (u.tagAt || (u.tagAt = new THREE.Vector3())).set(px, u.g.position.y + (u.sign && u.signTop ? u.signTop : [1.22, 0.92, 0.92, 1.2, 1.06][Math.max(0, Math.min(4, u.rank - 1))]) * u.g.scale.x, pz);
+        if (u.sign) { const a = u.shield.rotation.y, o = 0.46 * u.g.scale.x; u.tagAt.x -= Math.cos(a) * o; u.tagAt.z += Math.sin(a) * o; }   // the number sits on the sign's corner, clear of the logo
       } else u.tag.style.display = "none";
       if (tip._u === u) place(tip, tagPos.set(px, u.g.position.y + 0.95 * u.g.scale.x, pz), -22);
     });
