@@ -49,7 +49,7 @@ Push after every tool call. Small, frequent pushes make the video move.
 
 ### 1. understand
 - Run **Account Research** on the seed (log with `workflow_calls: 1`) and **Enrich Companies** for the seed (log with `data: 1`).
-- Push `seed`: `{name, domain, industry, employees, revenue, hq, summary, icp}`. `revenue` reads like "$18M est. revenue". `icp` is one line on who they sell to. Write `hq` as "City, State" or "City, State, Country", from ZoomInfo: the page opens on a real map and the king stands at that city. Detail line: what they do, size and city in under 60 characters.
+- Push `seed`: `{name, domain, industry, employees, revenue, hq, summary, icp}`. `revenue` reads like "$18M est. revenue". `icp` is one line on who they sell to. Add `offices: ["City, State, Country", ...]` for the seed's other offices if ZoomInfo or its own website lists them (never guess): the treasure map draws each partner's route from the nearest one. Write `hq` as "City, State" or "City, State, Country", from ZoomInfo: the page opens on a real map and the king stands at that city. Detail line: what they do, size and city in under 60 characters.
 
 ### 2. competitors
 - **Find Similar Companies** for the seed. Take up to 5 that are direct competitors (same product for the same buyer).
@@ -73,6 +73,8 @@ Push after every tool call. Small, frequent pushes make the video move.
 - Keep every useful result as evidence: `set_candidate` with `evidence: [{type, source, text, date}]`. `type` is one word (Funding, Leadership, Expansion, Launch, Hiring, Intent, News, Layoffs, Company). `source` is the exact ZoomInfo tool the fact came from. `text` is one plain line under 70 characters. Leave `date` out if the tool gave none. The page shows this list under "What ZoomInfo told us", so every line must be traceable to a tool result from this run.
 
 ### 6. score
+A good partner passes three tests: it sells to the same buyers, it doesn't compete, and it has a reason to say yes now. Competitors and existing partners are already out, so the score ranks the rest. If the user gave a goal, let it guide the scoring: for **expansion**, `geo` rewards being strong in the places the seed wants to reach; for **cross-sell**, lean on `overlap`; for **referral**, favour companies their buyers already ask for advice.
+
 Score every candidate out of 100:
 - overlap, 0 to 40: how much their customers look like the seed's customers
 - size, 0 to 20: similar or bigger enough to matter, not so big they won't care
@@ -82,7 +84,7 @@ Score every candidate out of 100:
 Then:
 - Push `set_candidate` with every candidate's `score` **and** `breakdown: {overlap, size, geo, signal}` in one patch (the pieces march toward the king together). Every candidate needs a breakdown, not only the top 5: the "What matters most to you?" sliders re-rank the whole field from it, and it explains why a company missed. The four numbers must add up to `score`.
 - **Enrich Companies** for the top 10 only (log `data` = the count of new records). Then **Enrich Company Signals** for the top 5 (hiring, funding, news). Add what both calls return to each company's `evidence`, aiming for 3 or 4 lines of different types per top partner.
-- Re-score if enrichment changed anything, then push the top 5 as `partner` entries: `{rank, name, domain, category, score, breakdown: {overlap, size, geo, signal}, reason, signal}`. `breakdown` must add up to `score`. `reason` is two plain sentences on why they fit.
+- Re-score if enrichment changed anything, then push the top 5 as `partner` entries: `{rank, name, domain, category, score, breakdown: {overlap, size, geo, signal}, reason, signal}`. `breakdown` must add up to `score`. `reason` is two plain sentences on why they fit. Add `play: {type, why}`: `type` is `cross-sell` (each sells to the other's customers), `expansion` (they open a place or a kind of customer the seed doesn't reach) or `referral` (buyers trust them and they can send people over), and `why` is one plain sentence from the facts in this run.
 - If an Enrich Companies result includes a logo link, add it with `set_candidate` as `logo: "https://..."`. `push.py` saves the picture inside the run. Use only a link ZoomInfo returned: never search the web for one or guess it, and don't spend a credit to get it. Then run `python radar/push.py logos` once: it fills the gaps with the icon from each company's own website, and prints which are still missing. Those show initials.
 
 ### 7. contacts
@@ -98,7 +100,8 @@ For each partner push `partner` with:
 ### Finish
 1. `python radar/push.py finish` (prints the saved run path under `radar/runs/`).
 2. `python render.py <that path>` to write a standalone report in `reports/`.
-3. In the chat, list the 5 partners in one line each (name, score, the signal), the credits used, and the report path. Remind the user the intros are drafts.
+3. `python treasure.py <that path> --pdf` to make the treasure map dossier, the version to hand to a client. Add `--by "Firm name"` if the user gave one, and `--full-names` only if they ask for it.
+4. In the chat, list the 5 partners in one line each (name, score, the signal), the credits used, and the paths of the report and the treasure map. Remind the user the intros are drafts.
 
 ## Credit budget
 

@@ -17,6 +17,10 @@
   "geo": [
    43.653,
    -79.384
+  ],
+  "offices": [
+   "Calgary, AB",
+   "Denver, CO"
   ]
  },
  "stages": [
@@ -757,6 +761,10 @@
     "type": "funding",
     "text": "Raised a $22M Series B to grow in HVAC and plumbing",
     "date": "2026-11-18"
+   },
+   "play": {
+    "type": "cross-sell",
+    "why": "Tallgrass adds a way to get paid on site. Paywell adds a way to book the job."
    }
   },
   {
@@ -790,6 +798,10 @@
     "type": "leadership",
     "text": "Hired a new VP of Partnerships from construction software",
     "date": "2026-10-30"
+   },
+   "play": {
+    "type": "cross-sell",
+    "why": "Every contractor needs both, and job data helps Shieldline price risk."
    }
   },
   {
@@ -823,6 +835,10 @@
     "type": "expansion",
     "text": "Launching online technician certification in Ontario",
     "date": "2026-11-05"
+   },
+   "play": {
+    "type": "referral",
+    "why": "New owners hear about tools from the Guild first, and they trust it."
    }
   },
   {
@@ -856,6 +872,10 @@
     "type": "expansion",
     "text": "Opening 6 new branches across the Prairies",
     "date": "2026-09-22"
+   },
+   "play": {
+    "type": "expansion",
+    "why": "Six new Prairie branches open the door to contractors west of Ontario."
    }
   },
   {
@@ -889,6 +909,10 @@
     "type": "launch",
     "text": "Launched a booking API for partner integrations",
     "date": "2026-12-01"
+   },
+   "play": {
+    "type": "referral",
+    "why": "Every lead they send needs a schedule to land on."
    }
   }
  ],

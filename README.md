@@ -15,6 +15,7 @@ Give it one company. It uses the ZoomInfo MCP to find the 5 best partnership opp
 - `radar/sample-run.json`: a fictional run, for previewing and rehearsing
 - `radar/runs/`: each finished run is saved here
 - `render.py`: turns a saved run into one standalone HTML report in `reports/`
+- `treasure.py`: turns a saved run into a treasure map dossier for a client, as a page and a PDF
 - `serve.sh`: serves the page at http://localhost:8765 (only on your computer)
 - `reports/sample-report.html`: the sample run as a standalone report
 
@@ -45,6 +46,16 @@ The look and the reasons behind it are in `DESIGN.md`. Short version:
 - After the run, click a partner or press `1` to `5` to open it. `0` recentres the camera and `?` shows the mouse controls. The intro types itself out. `Esc` closes it. `E` shows the end card, `T` the title card.
 - Logos come from ZoomInfo first, then from the icon on the company's own website (`python radar/push.py logos`). To set one yourself, save it as `radar/logos/<domain>.png` and run that again. A company with no logo gets its initials. Logos only identify the companies found: none of them are affiliated with this project. `L` switches to chess pieces with drawn crests.
 - If you use a replay in the video, say so. `?demo=1` is fictional data with a "Sample data" label: rehearse with it, don't post it.
+
+## The treasure map
+
+```
+python treasure.py radar/sample-run.json reports/sample-treasure-map.html --pdf --by "Your firm"
+```
+
+This is what you hand to a client. Page 1 is an old-style map with an X on each partner's real headquarters and a route from the client's nearest office. Page 2 says how the five were chosen. Then each partner gets a page: the kind of partnership (cross-sell, expansion or referral), why now, the ZoomInfo facts with their sources, who to ask for and a draft intro. Last names are shortened unless you add `--full-names`. See `reports/sample-treasure-map.pdf` for one with made-up companies.
+
+**What counts as a good partner?** It sells to the same buyers, it doesn't compete, and it has a reason to say yes now.
 
 ## Credits
 

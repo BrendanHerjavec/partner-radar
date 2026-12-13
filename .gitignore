@@ -4,6 +4,7 @@ radar/runs/*
 !radar/runs/.keep
 reports/*
 !reports/sample-report.html
+!reports/sample-treasure-map.*
 .claude/settings.local.json
 __pycache__/
 *.py[cod]
