@@ -1,0 +1,12 @@
+# real runs hold ZoomInfo data and people's names: keep them on this computer
+radar/run.json
+radar/runs/*
+!radar/runs/.keep
+reports/*
+!reports/sample-report.html
+.claude/settings.local.json
+__pycache__/
+*.py[cod]
+.env*
+.DS_Store
+Thumbs.db
