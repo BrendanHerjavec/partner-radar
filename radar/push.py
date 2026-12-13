@@ -152,6 +152,8 @@ def apply(run, patch):
         for s in run["stages"]:
             if s["status"] == "running":
                 s["status"] = "error"
+    if isinstance(patch.get("seed"), dict):
+        inline_logo(patch["seed"])
     run.update(patch)
     for item in [run.get("seed")] + run["candidates"] + run["partners"]:
         pin(item)

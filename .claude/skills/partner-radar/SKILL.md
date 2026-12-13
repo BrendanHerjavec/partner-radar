@@ -54,6 +54,7 @@ Push after every tool call. Small, frequent pushes make the video move.
 ### 2. competitors
 - **Find Similar Companies** for the seed. Take up to 5 that are direct competitors (same product for the same buyer).
 - Push `append.competitors` as `{name, domain}`. They walk on as black pieces, get knocked off the board, and are listed as ruled out.
+- Then set aside companies the seed **already partners with**. Account Research often names some. Also read the seed's own public integrations or app marketplace page, if it has one. This is the only step that looks outside ZoomInfo. Push `existing: ["Name", ...]` with up to 9 names that would otherwise have been good candidates, and say the count in the detail line. Never add any of them as candidates. If there is no such page, skip this and don't guess.
 
 ### 3. categories
 - From the seed's research, pick 4 to 6 adjacent categories: businesses that sell to the same buyer, are not competitors, and have a reason to want this seed's customers (payments, suppliers, insurance, associations, marketplaces, complementary software, and so on).
@@ -64,7 +65,10 @@ Push after every tool call. Small, frequent pushes make the video move.
 - Keep 3 to 5 per category, 15 to 25 in total. Push each category's results as soon as they come back: `append.candidates` with `{name, domain, category, employees, hq}`, where `category` matches a category name exactly. `hq` is "City, State" (add the country outside the US and Canada) exactly as ZoomInfo gives it. `push.py` turns it into a map position offline, so never send coordinates yourself. If ZoomInfo gives no city, leave `hq` out: the piece waits on the rim.
 
 ### 5. signals
-- **Search Scoops** for the candidates (funding, leadership changes, expansions, launches, layoffs) from the last 6 months. Also run **Search Intent** for topics close to what the seed sells. Both are free, and the timing score needs both.
+- **Search Scoops** for the candidates (funding, leadership changes, expansions, launches, layoffs) from the last 6 months. Also run **Search Intent** for topics close to what the seed sells. Both are free. Search Intent only works if the account has intent topics: Lookup `intent-topics` first. If it returns none, log that and carry on with scoops and news. Never claim intent was used when it wasn't.
+- Scoops can't be filtered by company name, and a search on the name matches other companies too. Check the company on every result before you use it. If the tool says it is rate limited, send fewer searches at once.
+- For candidates with no scoop, **Enrich Company Signals** gives company news as well. It costs 1 credit per new company, and after that Enrich Companies is free for the same company, so run it on your likely top 10 now and don't pay twice.
+- Read the bad news too. A lawsuit, a regulator's fine or a fresh deal with a direct competitor should lower the timing score, and belongs in `evidence`.
 - For each candidate with a useful scoop, push `set_candidate` with `signal: {type, text, date}`. `text` is one plain line under 70 characters. `date` is YYYY-MM-DD.
 - Keep every useful result as evidence: `set_candidate` with `evidence: [{type, source, text, date}]`. `type` is one word (Funding, Leadership, Expansion, Launch, Hiring, Intent, News, Layoffs, Company). `source` is the exact ZoomInfo tool the fact came from. `text` is one plain line under 70 characters. Leave `date` out if the tool gave none. The page shows this list under "What ZoomInfo told us", so every line must be traceable to a tool result from this run.
 
@@ -82,7 +86,7 @@ Then:
 - If an Enrich Companies result includes a logo link, add it with `set_candidate` as `logo: "https://..."`. `push.py` saves the picture inside the run. Use only a link ZoomInfo returned: never search the web for one or guess it, and don't spend a credit to get it. Without a logo the page draws a crest for the company, and crests are what the page shows unless the user presses L.
 
 ### 7. contacts
-- For each top partner, **Find Recommended Contacts** (free), aiming at partnerships, business development, channel or a senior exec at a small company. Do not enrich contacts by default; only if the user asks, and never put an email or phone on the page.
+- For each top partner, **Search Contacts** (free, without `redeem`) with the company's id and titles such as Partnerships, Strategic Partnerships, Business Development and Strategy. Prefer an accuracy score of 90 or more and a recent valid date. **Find Recommended Contacts** (free) can help too, but it learns from past activity on the account, returns no names, and on a new account suggests mostly finance and HR. Do not enrich contacts by default; only if the user asks, and never put an email or phone on the page.
 - Push one `partner` update per partner with `contact: {name, title}`.
 
 ### 8. intros
@@ -98,4 +102,4 @@ For each partner push `partner` with:
 
 ## Credit budget
 
-A normal run spends about 16 data credits (1 seed enrich, 10 candidate enriches, 5 signal enriches) and one Account Research call. Search, Lookup, Find Similar Companies, Find Recommended Contacts, Search Scoops and Search Intent are free. Re-enriching the same company within 12 months is free. Never enrich more than 10 candidates in one run.
+A normal run spends about 16 data credits (1 seed enrich, 10 candidate enriches, 5 signal enriches) and one Account Research call. Search, Lookup, Find Similar Companies, Search Contacts, Find Recommended Contacts, Search Scoops and Search Intent are free. Re-enriching the same company within 12 months is free. Never enrich more than 10 candidates in one run.

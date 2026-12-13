@@ -548,7 +548,8 @@ function renderNodes(s){
   });
   for(const [k,n] of nodes){if(!seen.has(k)){n.el.remove();if(n.edge)n.edge.remove();nodes.delete(k);}}
 }
-function renderRuled(s){$("ruled").innerHTML=s.competitors.length?"Ruled out:"+s.competitors.map(c=>`<s>${esc(c.name)}</s>`).join(""):"";}
+function renderRuled(s){$("ruled").innerHTML=s.competitors.length?"Ruled out:"+s.competitors.map(c=>`<s>${esc(c.name)}</s>`).join(""):""
+  const had=s.existing||[];if(had.length)$("ruled").innerHTML+=`<br>Already partners: ${had.slice(0,4).map(x=>esc(x.name||x)).join(", ")}${had.length>4?` and ${had.length-4} more`:""}`;}
 function renderProgress(s){
   const segs=$("segs");if(!segs.children.length)segs.innerHTML="<i></i>".repeat(8);
   const run=s.stages.findIndex(x=>x.status==="running"),doneN=s.stages.filter(x=>x.status==="done").length;
@@ -687,7 +688,7 @@ function refreshSheet(p){
   const cp=$("mcopy");if(cp)cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText("Subject: "+p.intro.subject+"\n\n"+p.intro.body);cp.textContent="Copied";};
 }
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
-function showView(map,can,lost){$("lgd").textContent=map?"Every piece stands at its headquarters, or beside it on a gold thread. Numbers are the top 5. A red flag means fresh news."+(lost?` ${lost} with no known city wait${lost===1?"s":""} on the rim.`:""):"Closer to the centre is a better fit. A red flag means fresh news.";
+function showView(map,can,lost){$("lgd").textContent=map?"Every piece stands at its headquarters. A red flag means fresh news."+(lost?` ${lost} without a mapped city wait${lost===1?"s":""} on the rim.`:""):"Closer to the centre is a better fit. A red flag means fresh news.";
   const b=$("viewBtn");b.hidden=!can;b.textContent=map?"Line them up by fit":"Back to the map";}
 $("viewBtn").onclick=e=>{e.currentTarget.blur();if(window.__radar3d)window.__radar3d.setView();};
 window.PartnerRadar={open:openModal,hl,say,crest,view:showView,person:c=>maskName(c.name)};
@@ -719,7 +720,7 @@ function buildFrames(final){
   st("understand","running","Reading "+(final.seed.domain||final.seed.name));snap(500);runLogs("understand",650);
   s.seed=clone(final.seed);st("understand","done",fdetail("understand"));snap(700);
   st("competitors","running","Looking for lookalike companies");snap(400);runLogs("competitors",500);
-  final.competitors.forEach(c=>{s.competitors.push(c);snap(320);});st("competitors","done",fdetail("competitors"));snap(500);
+  final.competitors.forEach(c=>{s.competitors.push(c);snap(320);});s.existing=final.existing;st("competitors","done",fdetail("competitors"));snap(500);
   st("categories","running","Claude picks adjacent categories that sell to the same buyers");snap(500);runLogs("categories",400);
   final.categories.forEach(c=>{s.categories.push(c);snap(450);});st("categories","done",fdetail("categories"));snap(500);
   st("candidates","running","Searching each category");snap(300);

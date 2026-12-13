@@ -48,7 +48,7 @@ The look and the reasons behind it are in `DESIGN.md`. Short version:
 
 ## Credits
 
-About 16 data credits and one Account Research call per run. Everything else it uses is free (search, lookup, similar companies, recommended contacts, scoops, intent). The map and city lookup are offline and free.
+About 16 data credits and one Account Research call per run. Everything else it uses is free (search, lookup, similar companies, contacts, scoops, and intent if your account has it). The map and city lookup are offline and free.
 
 ## Safety
 
